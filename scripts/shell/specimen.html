@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specimen</title>
+<!-- Served in the frame when there's no dev server to proxy. Nothing here names
+     a font: the shell injects the picked families into this document, and a
+     system-ui stack keeps the page out of Times until that lands. Weights are
+     declared at 400 so the picker reports them as coming from the code. -->
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --ink: #171717;
+    --secondary: #404040;
+    --muted: #666666;
+    --chip: #F5F5F5;
+  }
+  /* Set by the shell's setTheme(); light is the default with no attribute. */
+  [data-theme="dark"] {
+    --bg: #0A0A0A; --ink: #F5F5F5; --secondary: #A3A3A3; --muted: #A3A3A3; --chip: #1A1A1A;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; padding: 120px 48px 160px 112px;
+    background: var(--bg); color: var(--ink);
+    font-family: system-ui, "Helvetica Neue", sans-serif; font-weight: 400;
+    /* A theme change shifts rather than snaps. Light is the default and carries
+       no attribute, so there is nothing to animate on first paint. */
+    transition: background-color 200ms cubic-bezier(0.23, 1, 0.32, 1),
+                color 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  main { max-width: 820px; }
+
+  .kicker {
+    display: flex; align-items: center; gap: 10px;
+    margin: 0 0 36px;
+    font-size: 14px; line-height: 20px; font-weight: 500; color: var(--muted);
+  }
+  .dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--ink); }
+
+  /* 88/88: line-height 1 so the headline stays set solid at any size. */
+  /* Scales down with the frame (which narrows when the panel is open) instead of
+     stepping, and balanced so a narrow frame never leaves one word on a line. */
+  h1 {
+    max-width: 820px; margin: 0 0 40px; font-size: clamp(48px, 9vw, 88px); line-height: 1;
+    font-weight: 400; letter-spacing: -.03em; text-wrap: balance;
+  }
+  .lede { max-width: 620px; margin: 0 0 40px; font-size: 20px; line-height: 32px; color: var(--secondary); text-wrap: pretty; }
+
+  .checks { margin: 0 0 48px; padding: 0; list-style: none; }
+  .checks li { display: flex; gap: 14px; font-size: 17px; line-height: 26px; }
+  .checks li + li { margin-top: 12px; }
+  .num { width: 24px; flex-shrink: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* A system mono until one is picked, not the browser's Courier. The first
+     family is generic on purpose so the picker still reports Mono as unset. */
+  code {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    padding: 1px 8px; border-radius: 6px; background: var(--chip); font-size: 15px;
+    transition: background-color 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .caption { text-wrap: pretty; max-width: 520px; margin: 0; font-size: 14px; line-height: 20px; color: var(--muted); }
+
+  @media (prefers-reduced-motion: reduce) {
+    body, code { transition: none; }
+  }
+
+  @media (max-width: 900px) {
+    body { padding: 72px 24px 120px; }
+    h1 { font-size: clamp(40px, 11vw, 64px); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker"><span class="dot"></span>No app running. Pick fonts here and apply them to your code.</p>
+
+  <h1>Type you can read for an hour without noticing it</h1>
+
+  <p class="lede">A face that looks striking in a specimen can fall apart at sixteen pixels, and a face that looks dull alone is often the one you can read all day. The only honest test is a paragraph at the size you will actually ship, so this one is set at that size.</p>
+
+  <ul class="checks">
+    <li><span class="num">01</span><span>Capitals against lowercase: Hamburgefonstiv</span></li>
+    <li><span class="num">02</span><span>Numerals in a column: 0123456789 and 1,024.50</span></li>
+    <li><span class="num">03</span><span><code>const fonts = await pick({ header, text, mono })</code></span></li>
+  </ul>
+
+  <p class="caption">Captions and metadata live down here. High-contrast display faces break first at this size, so if it still reads, the pairing holds.</p>
+</main>
+</body>
+</html>
