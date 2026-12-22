@@ -2,7 +2,7 @@
 
 Most UI built with AI without intentional design ends up using Inter. Picking a better font takes opinions and following rules around sizes, weights, line-height, what pairs well.
 
-![The font picker warning about a too-similar pair](docs/picker.png)
+![The font picker previewing fonts live](docs/demo.gif)
 
 ## Install
 
