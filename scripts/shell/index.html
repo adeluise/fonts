@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fonts</title>
+<!-- The shell's own icon, so the tab doesn't ask the app for /favicon.ico. -->
+<link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
@@ -16,7 +18,12 @@
     --muted: #666666;
     --label: #666666;
     --line: #E5E5E5;
+    /* Hover darkens the edge rather than flooding the control. */
+    --line-strong: #D4D4D4;
     --fill: #F5F5F5;
+    --fill-soft: #FAFAFA;
+    /* One ring for every focusable thing in the panel, keyboard only. */
+    --ring: 0 0 0 2px #fff, 0 0 0 4px #171717;
     --radius: 12px;
     --shadow: 0 1px 2px rgba(0,0,0,.05), 0 14px 36px rgba(0,0,0,.13);
     /* A control reads as its own object on the white panel: an outline to hold
@@ -73,8 +80,10 @@
     border: 1px solid var(--line); border-radius: var(--radius); background: #fff;
     box-shadow: var(--shadow-ctl);
     color: var(--ink); cursor: pointer; padding: 0;
+    transition: transform 160ms var(--ease-out), background-color 120ms ease, border-color 120ms ease;
   }
-  .icon-btn:disabled { color: #D4D4D4; cursor: default; }
+  .icon-btn:not(:disabled):active { transform: scale(0.97); }
+  .icon-btn:disabled { color: #D4D4D4; cursor: default; box-shadow: none; }
   /* A disabled button dispatches no mouse events, so the tooltip's hover target
      has to be something around it. */
   .tip-wrap { display: flex; min-width: 0; }
@@ -87,10 +96,52 @@
   #body::-webkit-scrollbar { width: 10px; }
   #body::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px; border: 3.5px solid #fff; }
 
+  #body { padding-bottom: 24px; }
   .section { display: flex; flex-direction: column; gap: 8px; padding: 0 20px; }
   .section:first-child { padding-top: 24px; }
   .section + .section { padding-top: 36px; }
-  .sec-head { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; }
+  /* The title rides the top of the scroll while its own section passes under
+     it, so it's never cut in half by the bar; the next section pushes it off.
+     The extra top padding is the air it keeps from the bar while stuck. */
+  .sec-head {
+    position: sticky; top: 0; z-index: 1;
+    display: flex; align-items: center; gap: 8px;
+    height: 36px; margin-top: -8px; padding-top: 8px; background: #fff;
+  }
+  /* Rows passing under a stuck title fade out rather than being sliced. At
+     rest it sits in the white gap above the Font row, clear of its focus ring. */
+  .sec-head::after {
+    content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 4px;
+    background: linear-gradient(#fff, rgb(255 255 255 / 0)); pointer-events: none;
+  }
+
+  /* Weight and width are a second look, not the first: one quiet control on
+     the title row opens them. It always reads "Adjust"; ink when something is set. */
+  .adjust {
+    display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+    height: 28px; padding: 0 8px;
+    border: 0; border-radius: 8px; background: transparent; color: var(--muted);
+    font-family: var(--ui); font-size: 13px; font-weight: 500;
+    letter-spacing: -.006em; line-height: 18px; cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .adjust svg { display: block; flex-shrink: 0; }
+  .adjust[data-set], .adjust[aria-expanded="true"] { color: var(--ink); }
+  .adjust[aria-expanded="true"] { background: var(--fill); }
+  .adjust:focus-visible { outline: 0; box-shadow: var(--ring); }
+  /* The gap above is the section's; the sides give the pills' focus ring room
+     inside the clip. Closed, it collapses to nothing and cancels that gap. */
+  .axes {
+    display: grid; grid-template-rows: 0fr; margin: -8px -4px 0;
+    opacity: 0;
+    transition: grid-template-rows 150ms var(--ease-out), opacity 150ms var(--ease-out), margin 150ms var(--ease-out);
+  }
+  .axes[data-open] {
+    grid-template-rows: 1fr; opacity: 1; margin-bottom: -4px;
+    transition: grid-template-rows 200ms var(--ease-out), opacity 200ms var(--ease-out), margin 200ms var(--ease-out);
+  }
+  .axes-clip { min-height: 0; overflow: hidden; }
+  .axes-in { display: flex; flex-direction: column; gap: 8px; padding: 8px 4px 4px; }
   .sec-title {
     flex-grow: 1; font-size: 15px; font-weight: 600; color: var(--ink);
     letter-spacing: -.01em; line-height: 20px;
@@ -117,10 +168,12 @@
     border: 1px solid var(--line); border-radius: var(--radius); background: #fff;
     box-shadow: var(--shadow-ctl);
     cursor: pointer; text-align: left; font-family: var(--ui);
+    transition: background-color 120ms ease, border-color 120ms ease;
   }
   /* No press state on the pills or the rows: they open something, and the menu
-     arriving is the feedback. */
-  .pill[aria-expanded="true"] { background: #EDEDED; }
+     arriving is the feedback. Open reads as held down: filled, edge firmed up. */
+  .pill[aria-expanded="true"] { background: var(--fill); border-color: var(--line-strong); }
+  .pill[aria-expanded="true"] .caret { color: var(--ink); }
   .pill .value {
     flex-grow: 1; min-width: 0; color: var(--ink);
     font-family: var(--ui); font-size: 13px; font-weight: 500;
@@ -130,30 +183,55 @@
   .value.unset { color: var(--muted); font-weight: 400; }
   .caret { flex-shrink: 0; color: var(--muted); }
 
-  .spacer { flex-grow: 1; min-height: 20px; }
+  .icon-btn:focus-visible, .pill:focus-visible, #apply:focus-visible, #copy:focus-visible, #trigger:focus-visible {
+    outline: 0; box-shadow: var(--ring);
+  }
 
-  /* The pairing copy rewrites itself in response to a pick made elsewhere, so it
-     crossfades rather than cutting under the user's hands. */
+  /* Pairing is pinned in the footer above Apply, and only there when a pick
+     breaks a rule: a fine pair says nothing. It's kept in the DOM as the live
+     region and opens like the axes do, so the footer grows upward and the
+     controls above only lose scroll height. Closed, the negative margin cancels
+     the footer gap it would otherwise hold open. A swap between warnings
+     crossfades the copy rather than cutting under the user's hands. */
   #pairing {
-    display: flex; flex-direction: column; gap: 8px; padding: 0 20px 20px;
+    display: grid; grid-template-rows: 0fr; margin-bottom: -4px;
+    opacity: 0; transform: translateY(4px);
+    transition: grid-template-rows 200ms var(--ease-out), opacity 200ms var(--ease-out), transform 200ms var(--ease-out), margin 200ms var(--ease-out);
+  }
+  #pairing[data-open] { grid-template-rows: 1fr; margin-bottom: 0; opacity: 1; transform: none; }
+  .pair-clip { min-height: 0; overflow: hidden; }
+  .pair-clip > .pair-card { margin-bottom: 10px; }
+  .pair-card {
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 12px 14px 14px;
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--fill-soft);
+  }
+  .pair-body {
+    display: flex; flex-direction: column; gap: 8px;
     transition: filter 220ms var(--ease-out), opacity 220ms var(--ease-out);
   }
-  #pairing[data-swapping] {
+  .pair-body[data-swapping] {
     filter: blur(2px); opacity: 0;
     transition: filter 120ms ease, opacity 120ms ease;
   }
+  .pair-head { display: flex; align-items: center; gap: 8px; }
   .pair-label {
     font-size: 13px; font-weight: 500; color: var(--label);
     letter-spacing: 0; line-height: 18px;
   }
-  .pair-line { font-size: 13px; font-weight: 500; color: var(--ink); letter-spacing: -.006em; line-height: 18px; }
-  .pair-note { font-size: 13px; color: var(--muted); line-height: 18px; }
+  /* A warning gets a mark, not a color change on the copy: the text stays at
+     full contrast. */
+  .pair-dot {
+    width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+    background: #D97706;
+  }
+  .pair-line { font-size: 13px; font-weight: 500; color: var(--ink); letter-spacing: -.006em; line-height: 19px; text-wrap: pretty; }
 
   #footer {
-    display: flex; flex-shrink: 0; padding: 14px 20px 20px;
+    display: flex; flex-direction: column; gap: 4px; flex-shrink: 0;
+    padding: 14px 20px 20px;
     border-top: 1px solid var(--line);
   }
-  #footer .tip-wrap { flex-grow: 1; }
   #apply {
     display: flex; align-items: center; justify-content: center;
     flex-grow: 1; height: 40px;
@@ -164,10 +242,90 @@
     transition: transform 160ms var(--ease-out);
   }
   #apply:not(:disabled):active { transform: scale(0.98); }
-  #apply:disabled { opacity: .55; cursor: default; }
+  /* Nothing picked: a resting control, not a dimmed black one — the label keeps
+     4.5:1 (#666 on #F5F5F5 is 5.3). */
+  #apply:disabled { background: var(--fill); color: var(--muted); cursor: default; }
+  /* Mid-round and just-done are disabled to clicks but are the button speaking,
+     so they keep its full color. */
+  #apply[data-state="applying"]:disabled, #apply[data-state="done"]:disabled {
+    background: var(--ink); color: #fff;
+  }
+  #apply[data-state="applying"] { cursor: progress; }
   /* Only the label changes between states, so only the label crossfades. */
-  #apply .label { transition: filter 200ms ease, opacity 200ms ease; }
+  #apply .label { display: inline-block; transition: filter 200ms ease, opacity 200ms ease; }
   #apply .label[data-swapping] { filter: blur(2px); opacity: .7; }
+  /* Applying… is a wait with no end the picker can see, so the label breathes:
+     a soft band of white passes over a light grey once every 1.5s. The grey
+     floor (#B0B0B0, 8.1:1 on #171717) keeps it readable at every frame, and a
+     painted background never moves the box. */
+  #apply .label[data-shimmer] {
+    background: linear-gradient(90deg, #B0B0B0 0 35%, #fff 50%, #B0B0B0 65% 100%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: apply-shimmer 1.5s ease-in-out infinite;
+  }
+  @keyframes apply-shimmer {
+    from { background-position: 130% 0; }
+    to { background-position: -30% 0; }
+  }
+  @keyframes apply-pulse { 50% { opacity: .7; } }
+
+  /* What to do when Apply couldn't reach anyone. It sits above the button, so
+     opening it grows the footer upward and leaves Apply and Copy code exactly
+     where the pointer is; the rows track opens it without a cut. The negative
+     margin cancels the footer gap while it's closed. */
+  #apply-help {
+    display: grid; grid-template-rows: 0fr; margin-bottom: -4px;
+    opacity: 0; filter: blur(2px);
+    transition: grid-template-rows 120ms ease, opacity 120ms ease, filter 120ms ease;
+  }
+  #apply-help[data-open] {
+    grid-template-rows: 1fr; opacity: 1; filter: blur(0);
+    transition: grid-template-rows 200ms var(--ease-out), opacity 200ms var(--ease-out), filter 200ms var(--ease-out);
+  }
+  #apply-help > div { min-height: 0; overflow: hidden; }
+  #apply-help p {
+    margin: 0; padding: 0 4px 10px; text-align: center; text-wrap: balance;
+    font-size: 13px; font-weight: 400; color: var(--muted); letter-spacing: 0; line-height: 18px;
+  }
+
+  /* Copy code: the quiet sibling under Apply. No press scale — the label
+     answering is the feedback, and a squeeze would compete with it. */
+  #copy {
+    display: grid; place-items: center; width: 100%; height: 32px; padding: 0;
+    border: 0; border-radius: var(--radius); background: transparent;
+    color: var(--muted); font-family: var(--ui); font-size: 13px; font-weight: 500;
+    letter-spacing: -.006em; line-height: 17px; cursor: pointer;
+    transition: background-color 120ms ease;
+  }
+  #copy:disabled { cursor: default; }
+  /* Every state is its own centred row in one grid cell, so a shorter label
+     never moves the box and each state sits optically centred on its own. */
+  .cc-row {
+    grid-area: 1 / 1; display: flex; align-items: center; gap: 6px;
+    white-space: nowrap; pointer-events: none;
+    opacity: 0; filter: blur(2px);
+    /* Leaving is quick, so the two labels — different lengths, different
+       centres — barely overlap; the incoming one waits out most of it. */
+    transition: opacity 100ms var(--ease-out), filter 100ms var(--ease-out);
+  }
+  .cc-row svg { display: block; flex-shrink: 0; }
+  #copy[data-state="idle"] .cc-row[data-for="idle"],
+  #copy[data-state="copied"] .cc-row[data-for="copied"],
+  #copy[data-state="failed"] .cc-row[data-for="failed"] {
+    opacity: 1; filter: blur(0);
+    transition: opacity 200ms var(--ease-out) 40ms, filter 200ms var(--ease-out) 40ms;
+  }
+  /* The check arrives from slightly small; the copy glyph leaving doesn't move. */
+  .cc-row[data-for="copied"] svg { scale: .8; transition: scale 100ms var(--ease-out); }
+  #copy[data-state="copied"] .cc-row[data-for="copied"] svg { scale: 1; transition: scale 200ms var(--ease-out) 40ms; }
+  /* Inactive reads in the glyph, the way undo/redo do; the label keeps 5.7:1. */
+  #copy:disabled .cc-row svg { color: var(--line-strong); }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
 
   /* --- collapsed trigger --- */
 
@@ -182,6 +340,8 @@
   }
   body.collapsed #trigger { display: flex; }
   #trigger[data-in="true"] { opacity: 1; scale: 1; }
+  #trigger:active { transform: scale(0.97); }
+  #trigger { transition: opacity 200ms var(--ease-out), scale 200ms var(--ease-out), transform 160ms var(--ease-out); }
   #trigger[data-instant] { transition-duration: 0ms; }
 
   /* --- menus --- */
@@ -199,14 +359,9 @@
   }
   #menu[data-open="true"] { display: flex; }
   #menu[data-open="true"][data-shown="true"] { opacity: 1; transform: scale(1); }
-  /* Keyboard opens don't animate. Closes always do — the rule is about arriving. */
+  /* Keyboard opens don't animate, and nothing closes with motion: a menu on its
+     way out would only be in the way of the next one. */
   #menu[data-instant] { transition-duration: 0ms; }
-  /* Out shorter than in, and barely moving: a menu on its way out must not be in
-     the way of the next one, under the eye or the pointer. */
-  #menu[data-closing] {
-    opacity: 0; transform: scale(0.97); pointer-events: none;
-    transition-duration: 120ms;
-  }
   #menu::-webkit-scrollbar { width: 10px; }
   #menu::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px; border: 3.5px solid #fff; }
   .sep { flex-shrink: 0; height: 1px; background: var(--line); margin: 4px 12px; }
@@ -219,10 +374,12 @@
     padding: 9px 12px; border: 0; border-radius: 8px; background: transparent;
     cursor: pointer; text-align: left; color: var(--ink);
   }
-  .row[data-active="true"] { background: var(--fill); }
+  /* The check marks the pick; the fill follows the pointer or focus alone, so
+     there's never two lit rows. */
   /* Arrow keys move real focus, so the focused row is lit the way a hovered one is. */
   .row:focus { outline: 0; background: var(--fill); }
-  .row .check { display: flex; align-items: center; justify-content: center; width: 16px; flex-shrink: 0; }
+  .row .check { display: flex; align-items: center; justify-content: center; width: 16px; flex-shrink: 0; color: var(--ink); }
+  .row[data-active="true"] .name { font-weight: 500; }
   .row .name {
     flex-grow: 1; min-width: 0; font-family: var(--ui); font-size: 13px; font-weight: 400;
     color: var(--ink); letter-spacing: -.006em; line-height: 18px;
@@ -267,10 +424,14 @@
 
   /* A hover state on a touch device is a state that sticks after the tap. */
   @media (hover: hover) and (pointer: fine) {
-    .icon-btn:hover:not(:disabled) { background: var(--fill); }
-    .pill:hover { background: #EDEDED; }
+    .icon-btn:hover:not(:disabled) { background: var(--fill-soft); border-color: var(--line-strong); }
+    .pill:hover { background: var(--fill-soft); border-color: var(--line-strong); }
+    .pill:hover .caret { color: var(--ink); }
+    #trigger:hover { background: var(--fill-soft); }
     .row:hover { background: var(--fill); }
     #apply:hover:not(:disabled) { background: var(--ink-hover); }
+    #copy:hover:not(:disabled) { background: var(--fill-soft); }
+    .adjust:hover { color: var(--ink); }
   }
 
   /* Crossfades stay — including the two blurs, which aren't vestibular — and
@@ -280,12 +441,24 @@
   @media (prefers-reduced-motion: reduce) {
     #panel { transition: none; }
     #trigger { scale: 1; transition: opacity 200ms var(--ease-out); }
-    #menu, #menu[data-open="true"][data-shown="true"], #menu[data-closing] { transform: none; }
+    .icon-btn { transition: background-color 120ms ease, border-color 120ms ease; }
+    #menu, #menu[data-open="true"][data-shown="true"] { transform: none; }
+    .icon-btn:not(:disabled):active, #trigger:active { transform: none; }
     #menu { transition: opacity 200ms var(--ease-out); }
     #tip, #tip[data-open="true"][data-shown="true"] { transform: none; }
     #tip { transition: opacity 125ms var(--ease-out); }
     #apply { transition: none; }
+    #apply-help, #apply-help[data-open] { transition: opacity 200ms var(--ease-out), filter 200ms var(--ease-out); }
     #apply:not(:disabled):active { transform: none; }
+    .cc-row[data-for="copied"] svg, #copy[data-state="copied"] .cc-row[data-for="copied"] svg { scale: 1; transition: none; }
+    /* The rows still fade, but nothing below them slides. */
+    .axes, .axes[data-open] { transition: opacity 200ms var(--ease-out); }
+    #pairing, #pairing[data-open] { transform: none; transition: opacity 200ms var(--ease-out); }
+    /* No travelling band: the label just breathes, 1 to .7 (still 9:1). */
+    #apply .label[data-shimmer] {
+      background: none; -webkit-text-fill-color: currentColor;
+      animation: apply-pulse 1.5s ease-in-out infinite;
+    }
   }
 </style>
 </head>
@@ -298,12 +471,12 @@
     <div class="history">
       <span class="tip-wrap">
         <button class="icon-btn" id="undo" disabled>
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          <svg width="19" height="19" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"/></svg>
         </button>
       </span>
       <span class="tip-wrap">
         <button class="icon-btn" id="redo" disabled>
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          <svg width="19" height="19" viewBox="0 0 256 256" fill="currentColor"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"/></svg>
         </button>
       </span>
     </div>
@@ -314,7 +487,14 @@
   </div>
   <div id="body"></div>
   <div id="footer">
+    <div id="apply-help"><div><p></p></div></div>
     <span class="tip-wrap"><button id="apply"><span class="label">Apply to code</span></button></span>
+    <button id="copy" type="button" data-state="idle">
+      <span class="cc-row" data-for="idle"><svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M168,152a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,152Zm-8-40H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16Zm56-64V216a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V48A16,16,0,0,1,56,32H92.26a47.92,47.92,0,0,1,71.48,0H200A16,16,0,0,1,216,48ZM96,64h64a32,32,0,0,0-64,0ZM200,48H173.25A47.93,47.93,0,0,1,176,64v8a8,8,0,0,1-8,8H88a8,8,0,0,1-8-8V64a47.93,47.93,0,0,1,2.75-16H56V216H200Z"/></svg><span>Copy code</span></span>
+      <span class="cc-row" data-for="copied" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg><span>Copied</span></span>
+      <span class="cc-row" data-for="failed" aria-hidden="true"><span>Couldn't copy</span></span>
+      <span class="sr-only" role="status" id="copy-status"></span>
+    </button>
   </div>
 </aside>
 
@@ -337,7 +517,8 @@ const FALLBACK = {
   SERIF: 'Charter, "Bitstream Charter", Georgia, serif',
 }
 const MONO_FALLBACK = 'ui-monospace, "SF Mono", monospace'
-const GROUPS = ['Sans', 'Serif', 'Mono']
+// Display closes the Text menu: faces built for headers, still pickable there.
+const GROUPS = ['Sans', 'Serif', 'Mono', 'Display']
 const UNSET = 'From your code'
 // Mono is the one role a page may not have at all, so its unset state is an
 // invitation rather than a statement about the page.
@@ -357,18 +538,31 @@ const WIDTHS = [
 const data = await fetch(`${PREFIX}/fonts.json`).then((r) => r.json())
 const session = await fetch(`${PREFIX}/session`)
   .then((r) => r.json())
-  .catch(() => ({ watched: false, empty: false }))
+  .catch(() => ({ empty: false }))
 const byName = new Map(data.fonts.map((f) => [f.name, f]))
 
-const groupOf = (f) => (f.class === 'mono' ? 'Mono' : f.stroke === 'SERIF' ? 'Serif' : 'Sans')
+// Nothing is ever kept out of a slot it could physically fill: a display face
+// the data doesn't recommend for Text is still offered there, after the rest,
+// and the pairing card says what it will do.
+const offered = (f, role) => f.roles.includes(role) || (role === 'text' && f.displayOnly)
+
+const groupOf = (f, role) =>
+  !f.roles.includes(role)
+    ? 'Display'
+    : f.class === 'mono'
+      ? 'Mono'
+      : f.stroke === 'SERIF'
+        ? 'Serif'
+        : 'Sans'
 
 // Grouped by stroke, alphabetical inside each group.
 const listFor = (role) =>
   data.fonts
-    .filter((f) => f.roles.includes(role))
+    .filter((f) => offered(f, role))
     .sort(
       (a, b) =>
-        GROUPS.indexOf(groupOf(a)) - GROUPS.indexOf(groupOf(b)) || a.name.localeCompare(b.name),
+        GROUPS.indexOf(groupOf(a, role)) - GROUPS.indexOf(groupOf(b, role)) ||
+        a.name.localeCompare(b.name),
     )
 
 // --- axes -------------------------------------------------------------------
@@ -377,17 +571,24 @@ const WDTH_FALLBACK = [75, 125]
 const wdthRange = (f) => (f.axes.includes('wdth') ? f.wdth ?? WDTH_FALLBACK : null)
 const declaredWdth = (f) => (f.axes.includes('wdth') ? f.wdth ?? null : null)
 
-const weightOptions = (f) =>
-  f.wght
-    ? WEIGHTS.filter(([v]) => v >= f.wght[0] && v <= f.wght[1])
-    : WEIGHTS.filter(([v]) => f.weights?.includes(v))
+// Only what the family ships — a weight it doesn't have is one the browser
+// fakes — inside the slot's cap from fonts.json. A weight the page already uses
+// stays on offer whatever the cap says, and a face with nothing inside the cap
+// offers what it has rather than an empty menu.
+function weightOptions(f, role) {
+  const [lo, hi] = data.roleWeights?.[role] ?? [100, 900]
+  const own = detected.weight[role]
+  const shipped = WEIGHTS.filter(([v]) => f.weights.includes(v))
+  const capped = shipped.filter(([v]) => (v >= lo && v <= hi) || v === own)
+  return capped.length ? capped : shipped
+}
 
 function widthOptions(f) {
   const range = wdthRange(f)
   return range ? WIDTHS.filter(([v]) => v >= range[0] && v <= range[1]) : []
 }
 
-const optionsFor = (f, axis) => (axis === 'weight' ? weightOptions(f) : widthOptions(f))
+const optionsFor = (f, axis, role) => (axis === 'weight' ? weightOptions(f, role) : widthOptions(f))
 const nameOf = (axis, v) => (axis === 'weight' ? WEIGHTS : WIDTHS).find(([w]) => w === v)?.[1] ?? ''
 
 // --- font loading -----------------------------------------------------------
@@ -491,7 +692,7 @@ function commit(next) {
 function setFont(role, name) {
   if (!name) return commit({ ...clone(selection), [role]: blank() })
   const cur = selection[role]
-  const allowed = weightOptions(byName.get(name)).map(([v]) => v)
+  const allowed = weightOptions(byName.get(name), role).map(([v]) => v)
   // Width is family-specific in a way weight isn't — 100 means the same thing
   // in every family, "Semi Expanded" doesn't.
   const weight = cur.weight != null && allowed.includes(cur.weight) ? cur.weight : null
@@ -530,6 +731,13 @@ const BASE_SEL = {
   mono: 'code, pre, kbd, samp, tt',
 }
 const AXIS_CSS = { weight: 'font-weight', width: 'font-stretch' }
+
+// Body line-height by stroke from fonts.json, raised to the font's own minimum
+// if it names one. Preview, Apply and Copy code all read it from here.
+const textLineHeight = (name) => {
+  const f = byName.get(name)
+  return Math.max(data.lineHeight[f.stroke] ?? 1.5, f.lineHeightMin ?? 0)
+}
 const axisDecl = (axis, v) => `${AXIS_CSS[axis]}: ${axis === 'width' ? `${v}%` : v};`
 
 function faceLoads(doc, sel) {
@@ -567,9 +775,7 @@ function previewCss(sel, pin) {
     const held = AXES.filter((a) => p[a] != null).map((a) => axisDecl(a, p[a]))
     rules.push(`${BASE_SEL[role]} { ${held.join(' ')} }`)
   }
-  if (sel.text?.font) {
-    rules.push(`p, li { line-height: ${byName.get(sel.text.font).stroke === 'SERIF' ? 1.7 : 1.5}; }`)
-  }
+  if (sel.text?.font) rules.push(`p, li { line-height: ${textLineHeight(sel.text.font)}; }`)
   return rules.join('\n    ')
 }
 
@@ -761,30 +967,24 @@ function attachTip(el, text, keys) {
 
 // --- pairing ----------------------------------------------------------------
 
-const PAIR_COPY = { 'too-similar': 'too similar', competes: 'competes' }
+// The messages, their menu tags and thresholds live in fonts.json; each id names
+// the check below that raises it. A missing entry is a check that stays quiet.
+const WARN = Object.fromEntries((data.warnings ?? []).map((w) => [w.id, w]))
+const fillIn = (text, vars) => text.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m)
 
-// TODO copy — user writes these
-const PAIR_MESSAGES = {
-  'too-similar': (a, b) =>
-    `Too similar. ${a} and ${b} are both ${byName.get(a).class} — the page will read as one voice.`,
-  competes: (a, b) => `Two showpieces. ${a} and ${b} both want the room.`,
-}
-
-// Same class is the general rule; avoid_with across classes is the data's list
-// of deliberate exceptions, and either font may be the one carrying it.
+// Two faces of the same class read as one voice.
 function pairCheck(a, b) {
   const fa = byName.get(a)
   const fb = byName.get(b)
-  if (!fa || !fb) return null
-  if (fa.class === fb.class) return 'too-similar'
-  if (fa.avoid_with.includes(b) || fb.avoid_with.includes(a)) return 'competes'
-  return null
+  // One family in both roles is a deliberate choice, not a clash with itself.
+  if (!fa || !fb || a === b) return null
+  return fa.class === fb.class ? 'too-similar' : null
 }
 
 // --- rendering --------------------------------------------------------------
 
 const CARET = `<svg class="caret" width="12" height="12" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg>`
-const CHECK = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`
+const CHECK = `<svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg>`
 
 const bodyEl = document.getElementById('body')
 const menuEl = document.getElementById('menu')
@@ -846,6 +1046,22 @@ function axisLane(role, axis) {
   return lane
 }
 
+// Phosphor's sliders-horizontal (Regular).
+const SLIDERS = `<svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"/></svg>`
+// Which roles have their axes showing. Each opens on its own; it survives a
+// re-render, so picking a weight doesn't fold the rows away under the pointer.
+const adjustOpen = new Set()
+
+function setAdjust(role, btn, wrap, v) {
+  if (v) adjustOpen.add(role)
+  else adjustOpen.delete(role)
+  btn.setAttribute('aria-expanded', String(v))
+  wrap.toggleAttribute('data-open', v)
+  // Closed rows are out of the tab order as well as out of sight.
+  if (!v && wrap.contains(document.activeElement)) btn.focus({ preventScroll: true })
+  wrap.inert = !v
+}
+
 function section(role) {
   const s = selection[role]
   const sec = el('div', 'section')
@@ -854,65 +1070,110 @@ function section(role) {
   const meta = ROLES.find((r) => r.id === role)
   head.append(el('span', 'sec-title', meta.label))
   sec.append(head, fontLane(role))
-  // No axes without a family — the payload has nowhere to put them.
-  if (s.font) {
-    const f = byName.get(s.font)
-    if (weightOptions(f).length > 1) sec.append(axisLane(role, 'weight'))
-    if (f.axes.includes('wdth')) sec.append(axisLane(role, 'width'))
-  }
+  // No axes without a family — the payload has nowhere to put them — and no
+  // Adjust for a family with nothing to adjust.
+  if (!s.font) return sec
+  const f = byName.get(s.font)
+  const lanes = []
+  if (weightOptions(f, role).length > 1) lanes.push(axisLane(role, 'weight'))
+  if (f.axes.includes('wdth')) lanes.push(axisLane(role, 'width'))
+  if (!lanes.length) return sec
+
+  const wrap = el('div', 'axes')
+  wrap.id = `axes-${role}`
+  const clip = el('div', 'axes-clip')
+  const inner = el('div', 'axes-in')
+  inner.append(...lanes)
+  clip.append(inner)
+  wrap.append(clip)
+
+  // The label always reads "Adjust". What's set goes to screen readers and
+  // tints the button ink, so a changed axis still isn't silent.
+  const set = AXES.filter((a) => s[a] != null).map((a) => nameOf(a, s[a]))
+  const btn = el('button', 'adjust')
+  btn.type = 'button'
+  btn.dataset.adjust = role
+  btn.setAttribute('aria-controls', wrap.id)
+  btn.setAttribute('aria-label', `Adjust ${meta.label}${set.length ? `: ${set.join(', ')}` : ''}`)
+  btn.toggleAttribute('data-set', set.length > 0)
+  btn.innerHTML = SLIDERS
+  btn.append(el('span', null, 'Adjust'))
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    close()
+    setAdjust(role, btn, wrap, !adjustOpen.has(role))
+  })
+  // Built in its state, so a re-render doesn't replay the reveal.
+  setAdjust(role, btn, wrap, adjustOpen.has(role))
+  head.append(btn)
+  sec.append(wrap)
   return sec
 }
 
 const pairEl = el('div', null, null)
 pairEl.id = 'pairing'
+// Built once: the card and its heading stay put, only the body crossfades.
+const pairCard = el('div', 'pair-card')
+const pairHead = el('div', 'pair-head')
+pairHead.append(el('span', 'pair-dot'), el('span', 'pair-label', 'Pairing'))
+const pairBody = el('div', 'pair-body')
+// Always in the DOM, so a screen reader hears a warning as it arrives.
+pairBody.setAttribute('role', 'status')
+pairCard.append(pairHead, pairBody)
+const pairClip = el('div', 'pair-clip')
+pairClip.append(pairCard)
+pairEl.append(pairClip)
+// Pinned above Apply, so it's in view whatever the controls are scrolled to.
+document.getElementById('footer').prepend(pairEl)
 
-function pairingParts() {
-  const nodes = []
-  const h = picked('header')
-  const t = picked('text')
-  if (h || t) {
-    nodes.push(el('div', 'pair-label', 'Pairing'))
-    const id = h && t ? pairCheck(h, t) : null
-    if (id) nodes.push(el('div', 'pair-line', PAIR_MESSAGES[id](h, t)))
-    else {
-      for (const name of [h, t]) {
-        if (name) nodes.push(el('div', 'pair-note', `${name} — ${byName.get(name).note}`))
-      }
-    }
-  }
-  return { nodes, key: nodes.map((n) => n.textContent).join('␟') }
+// Every warning that applies, most serious first. None of them blocks anything.
+function warningsFor(sel) {
+  const h = sel.header.font
+  const t = sel.text.font
+  const vars = { header: h, text: t, class: h ? byName.get(h).class.replace(/-/g, ' ') : '' }
+  const ids = []
+  if (t && byName.get(t).displayOnly) ids.push('display-as-text')
+  const thin = WARN['thin-text']
+  if (t && thin && sel.text.weight != null && sel.text.weight < thin.minWeight) ids.push('thin-text')
+  const pair = h && t ? pairCheck(h, t) : null
+  if (pair) ids.push(pair)
+  return ids.filter((id) => WARN[id]).map((id) => fillIn(WARN[id].message, vars))
 }
 
 let pairKey = ''
 let pairTimer = null
 
-// This copy rewrites itself in answer to a pick made two sections away, so it
-// goes out behind a blur and comes back rather than cutting under the eye.
+// The card answers a pick made two sections away. Arriving and leaving, the
+// whole card fades; a change between warnings blurs the copy out and back.
+// Every path clears the pending timer first, so fast toggles retarget the CSS
+// transitions mid-flight instead of queueing.
 function updatePairing() {
-  const { nodes, key } = pairingParts()
+  const lines = warningsFor(selection)
+  const key = lines.join('\u241f')
   if (key === pairKey) return
-  const wasEmpty = pairKey === ''
+  const wasOpen = pairKey !== ''
   pairKey = key
   clearTimeout(pairTimer)
+  const fill = () => pairBody.replaceChildren(...lines.map((line) => el('div', 'pair-line', line)))
   if (!key) {
-    pairEl.replaceChildren()
-    return pairEl.removeAttribute('data-swapping')
-  }
-  if (wasEmpty) {
-    // Nothing to blur out — there was no copy. Just the arrival.
-    pairEl.replaceChildren(...nodes)
-    pairEl.dataset.swapping = ''
-    void pairEl.offsetWidth
-    requestAnimationFrame(() => pairEl.removeAttribute('data-swapping'))
+    // The copy stays while the card fades, then goes so nothing stale is read.
+    pairBody.removeAttribute('data-swapping')
+    pairEl.removeAttribute('data-open')
+    pairTimer = setTimeout(() => pairBody.replaceChildren(), 200)
     return
   }
-  // render() re-appends this element, which cancels anything running on it. The
-  // flush gives the blur a state to leave from instead of jumping to it.
-  void pairEl.offsetWidth
-  pairEl.dataset.swapping = ''
+  if (!wasOpen) {
+    pairBody.removeAttribute('data-swapping')
+    fill()
+    pairEl.dataset.open = ''
+    return
+  }
+  // The flush gives the blur a state to leave from instead of jumping to it.
+  void pairBody.offsetWidth
+  pairBody.dataset.swapping = ''
   pairTimer = setTimeout(() => {
-    pairEl.replaceChildren(...nodes)
-    pairEl.removeAttribute('data-swapping')
+    fill()
+    pairBody.removeAttribute('data-swapping')
   }, 120)
 }
 
@@ -920,14 +1181,15 @@ function render() {
   close()
   // Picking from a menu re-renders the panel under the focus close() just handed
   // back, so the pill that replaces it takes it again.
-  const focused = document.activeElement?.dataset?.pill
+  const { pill: focused, adjust: focusedAdjust } = document.activeElement?.dataset ?? {}
   bodyEl.replaceChildren(...ROLES.map((r) => section(r.id)))
   if (focused) bodyEl.querySelector(`[data-pill="${focused}"]`)?.focus({ preventScroll: true })
-  bodyEl.append(el('div', 'spacer'), pairEl)
+  if (focusedAdjust) bodyEl.querySelector(`[data-adjust="${focusedAdjust}"]`)?.focus({ preventScroll: true })
   updatePairing()
   undoBtn.disabled = past.length === 0
   redoBtn.disabled = future.length === 0
   resetApply()
+  copyBtn.disabled = !anyPicked()
   applyPreview()
 }
 
@@ -961,7 +1223,7 @@ function fillFontMenu(role) {
   const against = role === 'mono' ? null : picked(role === 'header' ? 'text' : 'header')
   let lastGroup = null
   for (const f of listFor(role)) {
-    const g = groupOf(f)
+    const g = groupOf(f, role)
     if (g !== lastGroup) {
       lastGroup = g
       menuEl.append(el('div', 'group', g))
@@ -969,7 +1231,7 @@ function fillFontMenu(role) {
     const on = picked(role) === f.name
     const row = menuRow(f.name, on, () => setFont(role, f.name))
     if (against) {
-      row.append(el('span', 'tag', on ? '' : PAIR_COPY[pairCheck(f.name, against)] ?? ''))
+      row.append(el('span', 'tag', on ? '' : WARN[pairCheck(f.name, against)]?.tag ?? ''))
     }
     menuEl.append(row)
   }
@@ -979,7 +1241,7 @@ function fillAxisMenu(role, axis) {
   const s = selection[role]
   const f = byName.get(s.font)
   menuEl.append(unsetRow(s[axis] == null, () => setAxis(role, axis, null)), el('div', 'sep'))
-  for (const [v, label] of optionsFor(f, axis)) {
+  for (const [v, label] of optionsFor(f, axis, role)) {
     const row = menuRow(label, s[axis] === v, () => setAxis(role, axis, v))
     menuEl.append(row)
   }
@@ -1021,34 +1283,15 @@ function moveRow(step) {
   row.scrollIntoView({ block: 'nearest' })
 }
 
-let closeTimer = null
-
-// The exit is a state on the element rather than a queue, so re-opening only has
-// to clear it. The timer is a backstop for a transitionend that never arrives.
-function hideMenu() {
-  if (open) return
-  clearTimeout(closeTimer)
-  menuEl.removeAttribute('data-closing')
-  menuEl.dataset.open = 'false'
-}
-
-menuEl.addEventListener('transitionend', (e) => {
-  if (e.target === menuEl && e.propertyName === 'opacity') hideMenu()
-})
-
-// Menus are toggled constantly, so the way out is shorter than the way in and
-// stops taking clicks the moment it starts.
+// Closing is instant, however the menu was opened: it hides the moment it's
+// dismissed and stops taking clicks with it.
 function close() {
   if (!open) return
   const { anchor } = open
   anchor.setAttribute('aria-expanded', 'false')
   open = null
-  // However it was opened, it leaves the same way.
-  menuEl.removeAttribute('data-instant')
   menuEl.removeAttribute('data-shown')
-  menuEl.dataset.closing = ''
-  clearTimeout(closeTimer)
-  closeTimer = setTimeout(hideMenu, 200)
+  menuEl.dataset.open = 'false'
   // The keyboard came from the pill, so it goes back to it.
   if (menuEl.contains(document.activeElement)) anchor.focus()
 }
@@ -1057,9 +1300,6 @@ function openMenu(kind, role, anchor, fromKey = false) {
   const wasOpen = open?.kind === kind && open?.role === role
   close()
   if (wasOpen) return
-  // Whatever was on its way out, this open takes the element back.
-  clearTimeout(closeTimer)
-  menuEl.removeAttribute('data-closing')
   anchor.__hideTip?.()
   menuEl.replaceChildren()
   if (kind === 'font') fillFontMenu(role)
@@ -1087,9 +1327,8 @@ menuEl.addEventListener('click', (e) => e.stopPropagation())
 
 const THEMES = ['light', 'dark']
 
-// Phosphor's circle-half at the undo/redo stroke weight — dark is the same
-// glyph, mirrored in CSS.
-const HALF_ICON = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor" stroke="none"/></svg>`
+// Phosphor's circle-half (Regular) — dark is the same glyph, mirrored in CSS.
+const HALF_ICON = `<svg width="19" height="19" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm8,16.37a86.4,86.4,0,0,1,16,3V212.67a86.4,86.4,0,0,1-16,3Zm32,9.26a87.81,87.81,0,0,1,16,10.54V195.83a87.81,87.81,0,0,1-16,10.54ZM40,128a88.11,88.11,0,0,1,80-87.63V215.63A88.11,88.11,0,0,1,40,128Zm160,50.54V77.46a87.82,87.82,0,0,1,0,101.08Z"/></svg>`
 
 // Only the specimen answers to a theme, so an app gets no button at all rather
 // than a hidden one nothing can reach but the keyboard.
@@ -1151,11 +1390,15 @@ function showTrigger(v, instant) {
 }
 
 let sliding = false
+// Where the panel is headed, which mid-slide isn't where it is. Toggles read
+// this, so a second press turns the slide around instead of repeating it.
+let wantCollapsed = false
 
 // Both directions resize the iframe while the panel is floating over it, so the
 // reflow lands out of sight and the slide is the only thing anyone sees.
 function setCollapsed(v, instant = REDUCED.matches) {
   close()
+  wantCollapsed = v
   if (isCollapsed() === v && !sliding) {
     if (instant) showTrigger(v, true)
     return
@@ -1183,7 +1426,7 @@ function setCollapsed(v, instant = REDUCED.matches) {
   document.body.classList.add('panel-float', 'panel-out')
   document.body.classList.remove('collapsed')
   panelEl.getBoundingClientRect()
-  requestAnimationFrame(() => document.body.classList.remove('panel-out'))
+  requestAnimationFrame(() => !wantCollapsed && document.body.classList.remove('panel-out'))
 }
 
 panelEl.addEventListener('transitionend', (e) => {
@@ -1201,7 +1444,7 @@ panelEl.addEventListener('transitionend', (e) => {
 })
 
 // The panel moves the same way however the toggle was reached.
-const togglePanel = () => setCollapsed(!isCollapsed())
+const togglePanel = () => setCollapsed(!wantCollapsed)
 
 collapseBtn.addEventListener('click', () => setCollapsed(true))
 triggerBtn.addEventListener('click', () => setCollapsed(false))
@@ -1210,71 +1453,101 @@ attachTip(triggerBtn, 'Open Fonts panel', 'P')
 
 // --- apply / done -----------------------------------------------------------
 
+const VALUE_FIELDS = ['sizeBump', 'lineHeightMin', 'smallTracking']
 const applyBtn = document.getElementById('apply')
 const applyLabel = applyBtn.querySelector('.label')
-const APPLY_LABEL = session.watched ? 'Apply to code' : 'Save selection'
+const applyHelp = document.getElementById('apply-help')
+const applyHelpText = applyHelp.querySelector('p')
 const APPLY_LABELS = {
-  idle: APPLY_LABEL,
+  idle: 'Apply to code',
   applying: 'Applying…',
   done: 'Code updated',
-  saved: 'Saved',
   failed: "Couldn't apply",
+  offline: 'Not connected',
+  unconfirmed: "Didn't confirm",
 }
-// Failure stays clickable so a retry doesn't have to wait the label out.
-const APPLY_ENABLED = { idle: true, failed: true }
+// The two failures the label alone can't explain: nobody to hand the picks to,
+// and a hand-off nobody answered.
+const APPLY_HELP = {
+  offline: 'No Claude Code session is listening. Run /fonts in Claude Code, or use Copy code.',
+  unconfirmed: "Claude didn't confirm. Check your Claude Code session, then Apply again.",
+}
+// Every failure stays clickable, so a retry doesn't have to wait the label out.
+const APPLY_ENABLED = { idle: true, failed: true, offline: true, unconfirmed: true }
+// Not connected lets go on its own: by then the user may well have run /fonts.
+// Didn't confirm holds until the picks change or the agent finally answers.
+const APPLY_HOLD = { done: 2000, failed: 3000, offline: 10_000 }
+// How long a delivered apply waits for the agent to say it wrote the code.
+const CONFIRM_MS = 120_000
 
 let applyState = 'idle'
 let applyTimer = null
 let labelTimer = null
+let confirmTimer = null
+// Delivered to an agent and not yet reported on. A report that lands after the
+// picker gave up still counts.
+let awaiting = false
+// The picks a failure was about; a different set clears it.
+let failedFor = null
+const selectionKey = () => JSON.stringify(selection)
 
 // The label is the only thing that changes between states, so it swaps behind a
 // blur instead of cutting. Nothing here touches the state machine's own timings.
+// The shimmer belongs to the word Applying…, so it starts when that word lands
+// and stops the moment the state leaves it, before the old label blurs out.
+const syncShimmer = () => applyLabel.toggleAttribute('data-shimmer', applyState === 'applying')
+
 function setLabel(text) {
-  if (applyLabel.textContent === text) return
+  if (applyState !== 'applying') syncShimmer()
+  if (applyLabel.textContent === text) return syncShimmer()
   clearTimeout(labelTimer)
   applyLabel.dataset.swapping = ''
   labelTimer = setTimeout(() => {
     applyLabel.textContent = text
+    syncShimmer()
     labelTimer = setTimeout(() => applyLabel.removeAttribute('data-swapping'), 100)
   }, 100)
+}
+
+// The text stays while the line closes, so it fades out rather than vanishing.
+function setHelp(text) {
+  if (text) applyHelpText.textContent = text
+  applyHelp.toggleAttribute('data-open', !!text)
 }
 
 function setApply(state) {
   clearTimeout(applyTimer)
   applyState = state
+  applyBtn.dataset.state = state
   setLabel(APPLY_LABELS[state])
+  setHelp(APPLY_HELP[state])
+  failedFor = APPLY_HELP[state] || state === 'failed' ? selectionKey() : null
   applyBtn.disabled = !APPLY_ENABLED[state] || !anyPicked()
-  if (state === 'done' || state === 'saved') applyTimer = setTimeout(() => setApply('idle'), 2000)
-  else if (state === 'failed') applyTimer = setTimeout(() => setApply('idle'), 3000)
-  // Nothing ever reported back. Fall silent rather than claim either outcome.
-  else if (state === 'applying') applyTimer = setTimeout(() => setApply('idle'), 120_000)
+  if (APPLY_HOLD[state]) applyTimer = setTimeout(() => setApply('idle'), APPLY_HOLD[state])
 }
 
 // A selection change mid-round must not relabel the button — the round is still
-// running, and "Apply to code" would read as if nothing had been asked for.
+// running, and "Apply to code" would read as if nothing had been asked for. A
+// failure was about the old picks, so new ones clear it.
 function resetApply() {
-  if (applyState === 'idle') setApply('idle')
+  if (applyState === 'idle' || (failedFor && failedFor !== selectionKey())) setApply('idle')
   else applyBtn.disabled = !APPLY_ENABLED[applyState] || !anyPicked()
 }
 
 // Whoever is acting on the apply reports the outcome here.
 const applyEvents = new EventSource(`${PREFIX}/events`)
 applyEvents.addEventListener('status', (e) => {
-  if (applyState !== 'applying') return
+  if (!awaiting && applyState !== 'applying') return
   let status = {}
   try {
     status = JSON.parse(e.data)
   } catch {}
+  awaiting = false
+  clearTimeout(confirmTimer)
   setApply(status.state === 'done' ? 'done' : 'failed')
 })
 
-attachTip(
-  applyBtn,
-  session.watched
-    ? 'Write these fonts into your code'
-    : 'No Claude session listening — saves your picks for later',
-  '⌘↵',
-)
+attachTip(applyBtn, 'Hand these fonts to Claude to write into your code', '⌘↵')
 
 applyBtn.addEventListener('click', async () => {
   if (applyBtn.disabled) return
@@ -1292,27 +1565,110 @@ applyBtn.addEventListener('click', async () => {
       wght: f.wght,
       weights: f.weights,
       wdth: wdthRange(f),
+      // The values a note names, so the agent writes them with the font.
+      displayOnly: f.displayOnly,
+      floor: f.floor,
+      ...Object.fromEntries(VALUE_FIELDS.filter((k) => f[k] != null).map((k) => [k, f[k]])),
       weight: s.weight,
       width: s.width,
       css: cssUrl([f]),
       stack: stack(f.name),
     }
   }
-  if (selection.text?.font) {
-    payload.lineHeight = { text: byName.get(selection.text.font).stroke === 'SERIF' ? 1.7 : 1.5 }
-  }
+  if (selection.text?.font) payload.lineHeight = { text: textLineHeight(selection.text.font) }
   if (Object.keys(pins).length) payload.pins = pins
+  // The server answers once an agent has the picks, or once it's sure none is
+  // coming: a few seconds at most. Queued means an agent is between polls and
+  // will take it on its next one.
+  let reply
   try {
-    await fetch(`${PREFIX}/apply`, {
+    const res = await fetch(`${PREFIX}/apply`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    // Unwatched, nobody will report back — the write to disk is the whole job.
-    if (!session.watched) setApply('saved')
+    reply = await res.json()
   } catch {
-    setApply('failed')
+    return setApply('failed')
   }
+  // The agent already answered before the reply got here.
+  if (applyState !== 'applying') return
+  // Superseded: a newer apply, from another tab, took this one's place in line.
+  if (!reply.delivered && !reply.queued && !reply.superseded) return setApply('offline')
+  awaiting = true
+  clearTimeout(confirmTimer)
+  confirmTimer = setTimeout(() => applyState === 'applying' && setApply('unconfirmed'), CONFIRM_MS)
+})
+
+// --- copy code --------------------------------------------------------------
+
+const copyBtn = document.getElementById('copy')
+const copyStatus = document.getElementById('copy-status')
+const COPY_HOLD = { copied: 2000, failed: 3000 }
+let copyTimer = null
+
+// What Copy code puts on the clipboard: plain CSS for the current picks, from
+// the same data Apply sends. One @import per family, the way Apply keeps them —
+// a wdth range Google rejects would otherwise take every family down with it.
+function copySnippet() {
+  const roles = ROLES.map((r) => r.id).filter((id) => selection[id]?.font)
+  const families = [...new Set(roles.map((id) => selection[id].font))]
+  const imports = families.map((n) => `@import url("${cssUrl([byName.get(n)])}");`)
+  const vars = roles.map((id) => `  --font-${id}: ${stack(selection[id].font)};`)
+  const decls = (id) => {
+    const s = selection[id]
+    return [
+      `font-family: var(--font-${id});`,
+      s.weight != null ? axisDecl('weight', s.weight) : '',
+      s.width != null ? axisDecl('width', s.width) : '',
+    ].filter(Boolean)
+  }
+  const rules = []
+  if (selection.header.font) rules.push(`h1, h2, h3, h4, h5, h6 { ${decls('header').join(' ')} }`)
+  if (selection.text.font) {
+    const lh = textLineHeight(selection.text.font)
+    rules.push(`body { ${[...decls('text'), `line-height: ${lh};`].join(' ')} }`)
+  }
+  if (selection.mono.font) rules.push(`code, pre, kbd, samp { ${decls('mono').join(' ')} }`)
+  return `${imports.join('\n')}\n\n:root {\n${vars.join('\n')}\n}\n\n${rules.join('\n')}\n`
+}
+
+async function writeClipboard(text) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.setAttribute('readonly', '')
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none'
+    document.body.append(ta)
+    ta.select()
+    let ok = false
+    try {
+      ok = document.execCommand('copy')
+    } catch {}
+    ta.remove()
+    copyBtn.focus({ preventScroll: true })
+    return ok
+  }
+}
+
+// State changes on the click; CSS transitions retarget from wherever the last
+// one left off, so a second click mid-fade turns around instead of restarting.
+function setCopy(state) {
+  clearTimeout(copyTimer)
+  copyBtn.dataset.state = state
+  for (const row of copyBtn.querySelectorAll('.cc-row')) {
+    row.setAttribute('aria-hidden', String(row.dataset.for !== state))
+  }
+  copyStatus.textContent = state === 'copied' ? 'Copied' : state === 'failed' ? "Couldn't copy" : ''
+  if (COPY_HOLD[state]) copyTimer = setTimeout(() => setCopy('idle'), COPY_HOLD[state])
+}
+
+copyBtn.addEventListener('click', async () => {
+  if (copyBtn.disabled) return
+  setCopy((await writeClipboard(copySnippet())) ? 'copied' : 'failed')
 })
 
 // --- keyboard ---------------------------------------------------------------

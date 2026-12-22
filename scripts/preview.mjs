@@ -3,12 +3,14 @@
 // on top of it. The app runs in an iframe on the same origin, so the shell can
 // reach into it directly to apply fonts — nothing is injected into the response.
 //
-// Exits after the user applies a selection, writing it to SELECTION_FILE.
+// Apply writes nothing itself: the selection rides the `apply` event to whoever
+// is long-polling /wait, and that agent writes the code. Exits on /done or when
+// the tab has been gone a while.
 
 import { createServer, request as httpRequest } from 'node:http'
 import { connect, createConnection } from 'node:net'
 import { spawn } from 'node:child_process'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, dirname, extname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,7 +19,6 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const SHELL_DIR = join(HERE, 'shell')
 const ROOT = join(HERE, '..')
 const PREFIX = '/__fonts'
-const SELECTION_FILE = '.fonts-selection.json'
 
 const cwd = process.argv[2] ? resolve(process.argv[2]) : process.cwd()
 
@@ -154,17 +155,45 @@ function stripFraming(headers) {
   return out
 }
 
-function start({ devPort, onApply, onDone }) {
+// How long an apply waits for an agent's next /wait before the picker is told
+// nobody is there. Covers the gap between one poll ending and the next.
+const GRACE_MS = 5_000
+// An agent heard from this recently is between polls, not gone — an idle
+// heartbeat or a status post costs it a model turn before it waits again.
+const RECENT_MS = 30_000
+
+function start({ devPort, onDone }) {
   // Long-poll: a caller hangs here until the next apply. That's how the skill
   // learns about each selection without polling — its request simply completes.
   let waiters = []
+  // When a waiter was last open, released or reporting status: the agent's pulse.
+  let lastSeen = 0
+  // An apply that found no waiter, kept for the next /wait. Latest wins, so a
+  // retry replaces it rather than queueing a second round.
+  let pending = null
+  // Resolves a held /apply response once its apply has gone out.
+  let onDelivered = null
+  // Delivered and not yet reported on: the agent is busy writing, not gone.
+  let outstanding = false
+
   const flush = (body) => {
-    const pending = waiters
+    const released = waiters
     waiters = []
-    for (const res of pending) {
+    if (released.length) lastSeen = Date.now()
+    for (const res of released) {
       res.writeHead(200, { 'content-type': MIME['.json'] })
       res.end(JSON.stringify(body))
     }
+    return released.length
+  }
+
+  const deliver = (selection) => {
+    if (!flush({ event: 'apply', selection })) return false
+    pending = null
+    outstanding = true
+    onDelivered?.()
+    onDelivered = null
+    return true
   }
 
   // Someone choosing fonts can idle far longer than a caller can hold a request
@@ -212,10 +241,32 @@ function start({ devPort, onApply, onDone }) {
         res.writeHead(400, { 'content-type': MIME['.json'] })
         return res.end('{"error":"bad json"}')
       }
-      res.writeHead(200, { 'content-type': MIME['.json'] })
-      res.end('{"ok":true}')
-      await onApply(payload)
-      return flush({ event: 'apply', selection: payload })
+      const reply = (body) => {
+        res.writeHead(200, { 'content-type': MIME['.json'] })
+        res.end(JSON.stringify(body))
+      }
+      if (deliver(payload)) return reply({ delivered: true })
+      // No waiter right now. Hold the apply for the next /wait, and the answer
+      // until one comes or the grace runs out. A newer apply takes over both.
+      pending = payload
+      onDelivered?.(false)
+      const delivered = await new Promise((done) => {
+        const timer = setTimeout(() => done(false), GRACE_MS)
+        onDelivered = (ok = true) => {
+          clearTimeout(timer)
+          done(ok)
+        }
+      })
+      if (delivered) return reply({ delivered: true })
+      if (pending !== payload) return reply({ delivered: false, superseded: true })
+      onDelivered = null
+      // Between polls or busy on the last round: it'll pick this up when it
+      // waits again. Otherwise nobody is coming, and a stale apply must not
+      // surprise a session that starts later.
+      const alive = outstanding || Date.now() - lastSeen < RECENT_MS
+      if (alive) return reply({ delivered: false, queued: true })
+      pending = null
+      return reply({ delivered: false, connected: false })
     }
 
     if (url.pathname === `${PREFIX}/status` && req.method === 'POST') {
@@ -233,6 +284,8 @@ function start({ devPort, onApply, onDone }) {
         return res.end('{"error":"state must be done or failed"}')
       }
       const message = typeof payload.message === 'string' ? payload.message : undefined
+      lastSeen = Date.now()
+      outstanding = false
       broadcast({ state: payload.state, message })
       res.writeHead(200, { 'content-type': MIME['.json'] })
       return res.end('{"ok":true}')
@@ -257,10 +310,14 @@ function start({ devPort, onApply, onDone }) {
     }
 
     if (url.pathname === `${PREFIX}/wait`) {
+      lastSeen = Date.now()
       req.on('close', () => {
+        if (waiters.includes(res)) lastSeen = Date.now()
         waiters = waiters.filter((w) => w !== res)
       })
-      return waiters.push(res)
+      waiters.push(res)
+      if (pending) deliver(pending)
+      return
     }
 
     if (url.pathname === `${PREFIX}/done` && req.method === 'POST') {
@@ -270,14 +327,11 @@ function start({ devPort, onApply, onDone }) {
       return onDone()
     }
 
-    // Tells the shell whether anyone is going to act on an apply, so the button
-    // can say "Apply to code" only when that's true — and whether the frame is
-    // holding the specimen rather than an app, which the shell styles for.
+    // Whether the frame is holding the specimen rather than an app, which the
+    // shell styles for.
     if (url.pathname === `${PREFIX}/session`) {
       res.writeHead(200, { 'content-type': MIME['.json'] })
-      return res.end(
-        JSON.stringify({ watched: process.env.FONTS_SKILL === '1', empty: !devPort }),
-      )
+      return res.end(JSON.stringify({ empty: !devPort }))
     }
 
     if (url.pathname === PREFIX || url.pathname.startsWith(`${PREFIX}/`)) {
@@ -361,12 +415,6 @@ let port = null
 for (let candidate = 7373; candidate < 7383 && port === null; candidate++) {
   server = start({
     devPort: dev?.port ?? null,
-    // Applying no longer ends the session — the user can keep changing fonts and
-    // apply again, and the code written between rounds reloads through HMR.
-    onApply: async (payload) => {
-      await writeFile(join(cwd, SELECTION_FILE), JSON.stringify(payload, null, 2) + '\n')
-      console.error(`Selection written to ${SELECTION_FILE}`)
-    },
     onDone: () => setTimeout(shutdown, 150),
   })
   port = await listen(server, candidate)

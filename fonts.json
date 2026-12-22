@@ -1,19 +1,31 @@
 {
-  "$comment": "Font data for the fonts skill. 'class' is a local enum, not a Google field. Pairing rule: two faces sharing a class value should not be paired. 'avoid_with' lists explicit exceptions and cross-class conflicts. 'roles' controls which picker slot a font appears in; the mono slot is optional. 'wght' is the variable weight range [min, max], null for static faces, which list their instances in 'weights' instead. 'wdth' is the variable width range [min, max] and is present only on faces carrying a wdth axis. 'note' and 'caution' are read by the skill when answering without the picker.",
-  "classes": [
-    "neo-grotesque",
-    "geometric-sans",
-    "quirk-grotesque",
-    "old-style-serif",
-    "transitional-serif",
-    "display-serif",
-    "slab",
-    "mono"
-  ],
-  "roles": [
-    "header",
-    "text",
-    "mono"
+  "$comment": "Font data for the fonts skill, and the one place its rules live: the picker and SKILL.md both read them from here. 'class' is a local enum, not a Google field; two faces sharing one are too similar to pair. 'roles' controls which picker slot a font is offered in; the mono slot is optional. 'displayOnly' marks a face that belongs in headers. The picker still lets it be set as Text, with a warning. 'weights' is every standard weight (100-900) the family ships, variable or static. 'roleWeights' caps each picker slot to [min, max]; a menu offers the shipped weights inside its slot's cap, plus any the user's code already uses, and a font with nothing inside the cap offers all it ships. 'wght' is the variable weight range [min, max] the loader requests, null for static faces. 'wdth' is the variable width range [min, max], present only on faces carrying a wdth axis. Values a note names, as fields. Absent means the font has none. 'floor': px size below which the face stops working (null for none). 'sizeBump': px to add to the body size when set against a sans. 'lineHeightMin': lowest unitless line-height for body text. 'smallTracking': { maxSize, em }: letter-spacing in em to add at maxSize px and below. 'lineHeight' is the unitless body line-height by stroke; a font's 'lineHeightMin' raises it. 'warnings' are the picker's fixed pairing-card messages, keyed by id; the picker runs the check named by each id. {header}, {text} and {class} are filled in. 'tag' is the short form shown beside a menu row. 'minWeight' is the thin-text threshold. 'note' and 'caution' are hand-written; the skill reads them when answering without the picker.",
+  "classes": ["neo-grotesque", "geometric-sans", "quirk-grotesque", "old-style-serif", "transitional-serif", "display-serif", "slab", "mono"],
+  "roles": ["header", "text", "mono"],
+  "roleWeights": {
+    "header": [300, 700],
+    "text": [300, 600],
+    "mono": [400, 500]
+  },
+  "lineHeight": {
+    "SANS_SERIF": 1.5,
+    "SERIF": 1.6
+  },
+  "warnings": [
+    {
+      "id": "too-similar",
+      "tag": "too similar",
+      "message": "Too similar. {header} and {text} are both {class} — the page will read as one voice."
+    },
+    {
+      "id": "thin-text",
+      "minWeight": 400,
+      "message": "Thin body text at this size will disappear on a phone."
+    },
+    {
+      "id": "display-as-text",
+      "message": "{text} is a display face. At body size it falls apart."
+    }
   ],
   "fonts": [
     {
@@ -21,443 +33,232 @@
       "source": "google",
       "class": "neo-grotesque",
       "stroke": "SANS_SERIF",
-      "roles": [
-        "header",
-        "text"
-      ],
+      "roles": ["header", "text"],
+      "displayOnly": false,
       "floor": null,
       "opsz": null,
-      "axes": [
-        "wght"
-      ],
-      "weights": null,
-      "avoid_with": [
-        "Archivo",
-        "Libre Franklin"
-      ],
-      "note": "Neutral to the point of having no opinion, which is what you want under an expressive header.",
+      "axes": ["wght"],
+      "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900],
+      "note": "Neutral to the point of having no opinion.",
       "caution": "shadcn/ui default. Common in AI-adjacent products.",
-      "wght": [
-        100,
-        900
-      ]
+      "wght": [100, 900]
     },
     {
       "name": "Archivo",
       "source": "google",
       "class": "neo-grotesque",
       "stroke": "SANS_SERIF",
-      "roles": [
-        "header",
-        "text"
-      ],
+      "roles": ["header", "text"],
+      "displayOnly": false,
       "floor": null,
       "opsz": null,
-      "axes": [
-        "wght",
-        "wdth"
-      ],
-      "wdth": [
-        62,
-        125
-      ],
-      "weights": null,
-      "avoid_with": [
-        "Geist",
-        "Libre Franklin"
-      ],
+      "axes": ["wght", "wdth"],
+      "wdth": [62, 125],
+      "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900],
       "note": "Width axis means it can produce its own display cut. One family, both jobs.",
       "caution": null,
-      "wght": [
-        100,
-        900
-      ]
+      "wght": [100, 900]
     },
     {
       "name": "Libre Franklin",
       "source": "google",
       "class": "neo-grotesque",
       "stroke": "SANS_SERIF",
-      "roles": [
-        "header",
-        "text"
-      ],
+      "roles": ["header", "text"],
+      "displayOnly": false,
       "floor": null,
+      "lineHeightMin": 1.65,
       "opsz": null,
-      "axes": [
-        "wght"
-      ],
-      "weights": null,
-      "avoid_with": [
-        "Geist",
-        "Archivo"
-      ],
+      "axes": ["wght"],
+      "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900],
       "note": "Franklin Gothic redrawn for screen. Older bones, wants 1.65 line-height minimum.",
       "caution": null,
-      "wght": [
-        100,
-        900
-      ]
+      "wght": [100, 900]
     },
     {
       "name": "DM Sans",
       "source": "google",
       "class": "geometric-sans",
       "stroke": "SANS_SERIF",
-      "roles": [
-        "header",
-        "text"
-      ],
+      "roles": ["header", "text"],
+      "displayOnly": false,
       "floor": null,
       "opsz": null,
-      "axes": [
-        "wght",
-        "opsz"
-      ],
-      "weights": null,
-      "avoid_with": [
-        "Figtree",
-        "Sora"
-      ],
+      "axes": ["wght", "opsz"],
+      "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900],
       "note": "Low contrast, slightly geometric. Sits well under a high-contrast serif. Pairs natively with DM Mono.",
       "caution": "On shadcn/ui's font list.",
-      "wght": [
-        100,
-        900
-      ]
+      "wght": [100, 900]
     },
     {
       "name": "Sora",
       "source": "google",
       "class": "geometric-sans",
       "stroke": "SANS_SERIF",
-      "roles": [
-        "header",
-        "text"
-      ],
+      "roles": ["header", "text"],
+      "displayOnly": false,
       "floor": null,
       "opsz": null,
-      "axes": [
-        "wght"
-      ],
-      "weights": null,
-      "avoid_with": [
-        "DM Sans",
-        "Figtree"
-      ],
+      "axes": ["wght"],
+      "weights": [100, 200, 300, 400, 500, 600, 700, 800],
       "note": "Wide with irregular details. Fine under 300 words, tiring past that. Check line length.",
       "caution": null,
-      "wght": [
-        100,
-        800
-      ]
-    },
-    {
-      "name": "Figtree",
-      "source": "google",
-      "class": "geometric-sans",
-      "stroke": "SANS_SERIF",
-      "roles": [
-        "header",
-        "text"
-      ],
-      "floor": null,
-      "opsz": null,
-      "axes": [
-        "wght"
-      ],
-      "weights": null,
-      "avoid_with": [
-        "DM Sans",
-        "Sora"
-      ],
-      "note": "Warm, round, uncontroversial.",
-      "caution": "On shadcn/ui's font list. Reads as a default. Candidate for removal.",
-      "wght": [
-        300,
-        900
-      ]
+      "wght": [100, 800]
     },
     {
       "name": "Epilogue",
       "source": "google",
       "class": "quirk-grotesque",
       "stroke": "SANS_SERIF",
-      "roles": [
-        "header",
-        "text"
-      ],
+      "roles": ["header", "text"],
+      "displayOnly": false,
       "floor": null,
+      "smallTracking": {
+        "maxSize": 13,
+        "em": 0.01
+      },
       "opsz": null,
-      "axes": [
-        "wght"
-      ],
-      "weights": null,
-      "avoid_with": [
-        "Bricolage Grotesque"
-      ],
+      "axes": ["wght"],
+      "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900],
       "note": "Tight apertures, true italic. Add 0.01em tracking at 13px or it closes up.",
       "caution": null,
-      "wght": [
-        100,
-        900
-      ]
+      "wght": [100, 900]
     },
     {
       "name": "Bricolage Grotesque",
       "source": "google",
       "class": "quirk-grotesque",
       "stroke": "SANS_SERIF",
-      "roles": [
-        "header",
-        "text"
-      ],
+      "roles": ["header", "text"],
+      "displayOnly": false,
       "floor": null,
-      "opsz": [
-        12,
-        96
-      ],
-      "axes": [
-        "wght",
-        "opsz",
-        "wdth",
-        "GRAD"
-      ],
-      "wdth": [
-        75,
-        100
-      ],
-      "weights": null,
-      "avoid_with": [
-        "Epilogue",
-        "Anybody",
-        "Darker Grotesque"
-      ],
+      "opsz": [12, 96],
+      "axes": ["wght", "opsz", "wdth", "GRAD"],
+      "wdth": [75, 100],
+      "weights": [200, 300, 400, 500, 600, 700, 800],
       "note": "Optical size axis lets it carry a whole system alone. No second family needed.",
       "caution": null,
-      "wght": [
-        200,
-        800
-      ]
+      "wght": [200, 800]
     },
     {
       "name": "Anybody",
       "source": "google",
       "class": "quirk-grotesque",
       "stroke": "SANS_SERIF",
-      "roles": [
-        "header"
-      ],
+      "roles": ["header"],
+      "displayOnly": true,
       "floor": 24,
       "opsz": null,
-      "axes": [
-        "wght",
-        "wdth"
-      ],
-      "wdth": [
-        50,
-        150
-      ],
-      "weights": null,
-      "avoid_with": [
-        "Darker Grotesque",
-        "Bricolage Grotesque",
-        "Gloock"
-      ],
-      "note": "From a poster face. The width axis is the point, and width axes are wasted small.",
+      "axes": ["wght", "wdth"],
+      "wdth": [50, 150],
+      "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900],
+      "note": "From a poster face. Built to be stretched wide and set big. It looks wrong small.",
       "caution": "Display only.",
-      "wght": [
-        100,
-        900
-      ]
+      "wght": [100, 900]
     },
     {
       "name": "Darker Grotesque",
       "source": "google",
       "class": "quirk-grotesque",
       "stroke": "SANS_SERIF",
-      "roles": [
-        "header"
-      ],
+      "roles": ["header"],
+      "displayOnly": true,
       "floor": 30,
       "opsz": null,
-      "axes": [
-        "wght"
-      ],
-      "weights": null,
-      "avoid_with": [
-        "Anybody",
-        "Bricolage Grotesque",
-        "Gloock"
-      ],
+      "axes": ["wght"],
+      "weights": [300, 400, 500, 600, 700, 800, 900],
       "note": "Narrow, tall, tight. A paragraph turns into a picket fence.",
       "caution": "Display only.",
-      "wght": [
-        300,
-        900
-      ]
+      "wght": [300, 900]
     },
     {
       "name": "EB Garamond",
       "source": "google",
       "class": "old-style-serif",
       "stroke": "SERIF",
-      "roles": [
-        "header",
-        "text"
-      ],
+      "roles": ["header", "text"],
+      "displayOnly": false,
       "floor": null,
+      "sizeBump": 2,
       "opsz": null,
-      "axes": [
-        "wght"
-      ],
-      "weights": null,
-      "avoid_with": [
-        "Lora",
-        "Newsreader"
-      ],
+      "axes": ["wght"],
+      "weights": [400, 500, 600, 700, 800],
       "note": "Small x-height. Size up 2px against a sans to match apparent size. Tolerates long lines.",
       "caution": null,
-      "wght": [
-        400,
-        800
-      ]
+      "wght": [400, 800]
     },
     {
       "name": "Lora",
       "source": "google",
       "class": "old-style-serif",
       "stroke": "SERIF",
-      "roles": [
-        "header",
-        "text"
-      ],
+      "roles": ["header", "text"],
+      "displayOnly": false,
       "floor": 14,
       "opsz": null,
-      "axes": [
-        "wght"
-      ],
-      "weights": null,
-      "avoid_with": [
-        "EB Garamond",
-        "Newsreader"
-      ],
+      "axes": ["wght"],
+      "weights": [400, 500, 600, 700],
       "note": "Brushed contrast, sturdy serifs. Holds 14px better than any other serif here.",
       "caution": "Very widely used.",
-      "wght": [
-        400,
-        700
-      ]
+      "wght": [400, 700]
     },
     {
       "name": "Newsreader",
       "source": "google",
       "class": "old-style-serif",
       "stroke": "SERIF",
-      "roles": [
-        "header",
-        "text"
-      ],
+      "roles": ["header", "text"],
+      "displayOnly": false,
       "floor": null,
-      "opsz": [
-        6,
-        72
-      ],
-      "axes": [
-        "wght",
-        "opsz",
-        "ital"
-      ],
-      "weights": null,
-      "avoid_with": [
-        "Lora",
-        "EB Garamond"
-      ],
+      "opsz": [6, 72],
+      "axes": ["wght", "opsz", "ital"],
+      "weights": [200, 300, 400, 500, 600, 700, 800],
       "note": "Built for screen reading. True italic. The safest serif in the list.",
       "caution": null,
-      "wght": [
-        200,
-        800
-      ]
+      "wght": [200, 800]
     },
     {
       "name": "Ibarra Real Nova",
       "source": "google",
       "class": "transitional-serif",
       "stroke": "SERIF",
-      "roles": [
-        "header",
-        "text"
-      ],
+      "roles": ["header", "text"],
+      "displayOnly": false,
       "floor": 15,
       "opsz": null,
-      "axes": [
-        "wght"
-      ],
-      "weights": null,
-      "avoid_with": [
-        "Gloock"
-      ],
+      "axes": ["wght"],
+      "weights": [400, 500, 600, 700],
       "note": "From a Spanish specimen of the 1780s. Higher contrast than a normal text serif.",
       "caution": null,
-      "wght": [
-        400,
-        700
-      ]
+      "wght": [400, 700]
     },
     {
       "name": "Fraunces",
       "source": "google",
       "class": "display-serif",
       "stroke": "SERIF",
-      "roles": [
-        "header",
-        "text"
-      ],
+      "roles": ["header", "text"],
+      "displayOnly": false,
       "floor": null,
-      "opsz": [
-        9,
-        144
-      ],
-      "axes": [
-        "wght",
-        "opsz",
-        "WONK",
-        "SOFT",
-        "ital"
-      ],
-      "weights": null,
-      "avoid_with": [
-        "Gloock"
-      ],
-      "note": "WONK on above 40px only. Off and opsz low, it reads as a plain book serif.",
-      "caution": null,
-      "wght": [
-        100,
-        900
-      ]
+      "opsz": [9, 144],
+      "axes": ["wght", "opsz", "WONK", "SOFT", "ital"],
+      "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900],
+      "note": "Quirky letterforms at large sizes. Set small, it turns into a plain book serif.",
+      "caution": "Keep the quirks for headers above 40px.",
+      "wght": [100, 900]
     },
     {
       "name": "Gloock",
       "source": "google",
       "class": "display-serif",
       "stroke": "SERIF",
-      "roles": [
-        "header"
-      ],
-      "floor": 32,
+      "roles": ["header"],
+      "displayOnly": true,
+      "floor": 24,
       "opsz": null,
       "axes": [],
-      "weights": [
-        400
-      ],
-      "avoid_with": [
-        "Fraunces",
-        "Anybody",
-        "Darker Grotesque",
-        "Ibarra Real Nova"
-      ],
-      "note": "One weight, very high contrast. Below the floor the hairlines drop out entirely.",
+      "weights": [400],
+      "note": "One weight, very high contrast. Below 24px the thin strokes disappear.",
       "caution": "Display only.",
       "wght": null
     },
@@ -466,68 +267,42 @@
       "source": "google",
       "class": "slab",
       "stroke": "SERIF",
-      "roles": [
-        "header",
-        "text"
-      ],
+      "roles": ["header", "text"],
+      "displayOnly": false,
       "floor": null,
       "opsz": null,
-      "axes": [
-        "wght"
-      ],
-      "weights": null,
-      "avoid_with": [],
-      "note": null,
-      "caution": null,
-      "wght": [
-        400,
-        900
-      ]
+      "axes": ["wght"],
+      "weights": [400, 500, 600, 700, 800, 900],
+      "note": "A Clarendon revival: sturdy slabs, warm bracketed serifs. Heavy enough to carry a header, calm enough to read in.",
+      "caution": "Starts at 400, so there is no light cut. Past 700 it turns Victorian poster.",
+      "wght": [400, 900]
     },
     {
       "name": "Geist Mono",
       "source": "google",
       "class": "mono",
       "stroke": "SANS_SERIF",
-      "roles": [
-        "mono"
-      ],
+      "roles": ["mono"],
+      "displayOnly": false,
       "floor": null,
       "opsz": null,
-      "axes": [
-        "wght"
-      ],
-      "weights": null,
-      "avoid_with": [
-        "DM Mono",
-        "Martian Mono"
-      ],
+      "axes": ["wght"],
+      "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900],
       "note": "The utility mono. Wide for its size, so two columns will exhaust horizontal space fast.",
       "caution": "shadcn/ui default mono.",
-      "wght": [
-        100,
-        900
-      ]
+      "wght": [100, 900]
     },
     {
       "name": "DM Mono",
       "source": "google",
       "class": "mono",
       "stroke": "SANS_SERIF",
-      "roles": [
-        "mono"
-      ],
+      "roles": ["mono"],
+      "displayOnly": false,
       "floor": null,
       "opsz": null,
       "axes": [],
-      "weights": [
-        400,
-        500
-      ],
-      "avoid_with": [
-        "Geist Mono",
-        "Martian Mono"
-      ],
+      "weights": [300, 400, 500],
       "note": "Narrower than Geist Mono, which matters in a split view. Pairs natively with DM Sans.",
       "caution": null,
       "wght": null
@@ -537,30 +312,16 @@
       "source": "google",
       "class": "mono",
       "stroke": "SANS_SERIF",
-      "roles": [
-        "mono"
-      ],
+      "roles": ["mono"],
+      "displayOnly": false,
       "floor": null,
       "opsz": null,
-      "axes": [
-        "wght",
-        "wdth"
-      ],
-      "wdth": [
-        75,
-        112.5
-      ],
-      "weights": null,
-      "avoid_with": [
-        "Geist Mono",
-        "DM Mono"
-      ],
-      "note": "Width axis, no other free mono has one. Too wide for code — a line runs off the edge.",
+      "axes": ["wght", "wdth"],
+      "wdth": [75, 112.5],
+      "weights": [100, 200, 300, 400, 500, 600, 700, 800],
+      "note": "Has a width axis, which is rare in a free mono. Too wide for code: a line runs off the edge.",
       "caution": "Labels only, never code blocks.",
-      "wght": [
-        100,
-        800
-      ]
+      "wght": [100, 800]
     }
   ]
 }

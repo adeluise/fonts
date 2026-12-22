@@ -7,7 +7,7 @@ allowed-tools: Bash(node *), Bash(curl *), Read, Write, Edit, Glob, Grep
 
 # Fonts
 
-A curated list of 19 Google fonts, a browser picker that applies them to the
+A curated list of Google fonts, a browser picker that applies them to the
 user's actual running app, and the setup code that makes the choice permanent.
 
 The user picks in the browser. You write the code. Nothing else writes files.
@@ -17,14 +17,12 @@ The user picks in the browser. You write the code. Nothing else writes files.
 1. **Launch it from the project root, in the background:**
 
    ```
-   FONTS_SKILL=1 node <this skill's directory>/scripts/preview.mjs
+   node <this skill's directory>/scripts/preview.mjs
    ```
 
    It starts the project's dev script, proxies it, and serves the picker on top,
    then prints `Font picker → http://localhost:PORT/__fonts/` to stderr. Take the
-   port from that line — it moves if 7373 is taken. `FONTS_SKILL=1` is what tells
-   the picker someone is listening, so its button reads "Apply to code" rather
-   than "Save selection".
+   port from that line — it moves if 7373 is taken.
 
 2. **Give the user the URL and stop.** One line: open this, pick fonts, hit
    Apply. Don't narrate what the script is doing — they'll be gone for minutes.
@@ -40,10 +38,13 @@ The user picks in the browser. You write the code. Nothing else writes files.
    tab ends it, a reload doesn't. If they tell you in chat that they're finished,
    end it yourself with `curl -s -X POST http://localhost:PORT/__fonts/done`.
    `idle` is a heartbeat every 90 seconds so the request never dies of old age —
-   on `idle`, just issue it again. Keep re-issuing until you get `done`.
+   on `idle`, just issue it again, straight away. Keep re-issuing until you get
+   `done`. An open `/wait` is how the picker knows you're there: with none for
+   a few seconds, Apply reads "Not connected".
 
-4. **On `apply`,** read `.fonts-selection.json` and write the setup. Then report
-   back, since the button reads "Code updated" only once this arrives:
+4. **On `apply`,** the event's `selection` is the user's picks. Write the setup
+   from it. Then report back within two minutes, or the button reads "Didn't
+   confirm" (a later report still flips it to "Code updated"):
 
    ```
    curl -s -X POST http://localhost:PORT/__fonts/status \
@@ -51,22 +52,26 @@ The user picks in the browser. You write the code. Nothing else writes files.
    ```
 
    If you couldn't write it, post `{"state":"failed","message":"<one line>"}`
-   instead. Then wait again — applying is a step in the loop, not the end of it.
+   instead. Then give the user the pairing text in chat (see Voice), and wait
+   again — applying is a step in the loop, not the end of it.
    They can keep changing fonts, and each round reloads through HMR showing the
    fonts coming from their real code rather than the preview.
 
-5. **On `done`,** delete `.fonts-selection.json`. The picker and the dev server
-   have already shut themselves down.
+5. **On `done`,** stop. The picker and the dev server have already shut
+   themselves down.
 
 With no dev server the picker still runs — it serves a type specimen in place of
 the app, so fonts can be chosen before a project exists.
 
-## The selection file
+## The selection
+
+The `apply` event looks like `{ "event": "apply", "selection": { … } }`, and
+`selection` is:
 
 ```json
 {
   "header": { "name": "Archivo", "stroke": "SANS_SERIF", "class": "neo-grotesque", "variable": true,
-              "wght": [100, 900], "weights": null, "wdth": [62, 125],
+              "wght": [100, 900], "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900], "wdth": [62, 125],
               "weight": 600, "width": 112.5,
               "css": "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap",
               "stack": "\"Archivo\", system-ui, \"Helvetica Neue\", sans-serif" },
@@ -78,14 +83,17 @@ the app, so fonts can be chosen before a project exists.
 ```
 
 `stack` is the finished `font-family` value — use it verbatim rather than
-rebuilding it. `lineHeight.text` is already resolved from the text font's stroke.
+rebuilding it. `lineHeight.text` is already resolved: fonts.json's `lineHeight`
+for the stroke, raised to the font's `lineHeightMin`. Each role also carries
+`displayOnly`, `floor`, and any of `sizeBump`, `lineHeightMin` and
+`smallTracking` its fonts.json entry names.
 
 **Every role is optional.** Fonts start unset, so `header`, `text` and `mono`
 each appear only if the user picked one. `lineHeight.text` is there only when
 `text` is.
 
-`wght` and `wdth` are the font's variable axis ranges, `weights` its static
-instances. `weight` and `width` are the user's overrides — a `font-weight`, and
+`wght` and `wdth` are the font's variable axis ranges, `weights` every weight it
+ships. `weight` and `width` are the user's overrides — a `font-weight`, and
 a `font-stretch` percentage from the ladder 50 / 62.5 / 75 / 87.5 / 100 / 112.5 /
 125 / 150 / 200 — and they are `null` when the user left that axis alone. **Null
 means write nothing for that axis**, and don't mention it. The picker previews
@@ -99,7 +107,7 @@ through inheritance, and the value it renders at today. Keyed by role, same
 ## Writing the setup
 
 **Write the roles the selection carries and nothing else.** A role that isn't in
-the file is one the user never touched: leave its import, its variable and its
+the selection is one the user never touched: leave its import, its variable and its
 rules exactly as the project already has them. Don't delete them, don't rewrite
 them, don't leave a `--font-mono` pointing at nothing.
 
@@ -202,15 +210,58 @@ fonts and the page ends up running two type systems at once.
 
 ## Rules
 
+Warn when a choice breaks a rule. Say it once, in the pairing text. Then apply
+what the user picked.
+
+- Weight and size: text under 18px should be weight 400 or heavier. Weights
+  100–300 are for 28px and up.
+- Only use weights the font ships (its `weights`). Never let the browser fake
+  one: write `font-synthesis: none` for static faces.
+- Display-only faces (`displayOnly: true`, e.g. Gloock) belong in headers.
+- Line-height: display 1.1, headings 1.2–1.3, body 1.5–1.6 (use
+  `lineHeight.text`), unitless.
+- Tracking: headings at 24px and up get -0.01em to -0.02em. Body stays at 0.
+- Three families at most: one header, one text, one mono.
+- If a font's entry in fonts.json names a value, write that value into the code
+  with the font. A `floor` the project's sizes go under is a warning.
+- Read the project before writing. Find how fonts are loaded there and follow it.
+
+The picker's own checks and their exact wording are `warnings` in fonts.json;
+its `$comment` says what every field means.
+
+## Judgment
+
+- Contrast between header and text: if both are the same kind of face (same
+  `class`), say so and suggest a swap from the list.
+- Judge the pair against this page: what it is for, how much text it has, its
+  tone.
+- Only suggest fonts from fonts.json. If someone asks for one that isn't on it,
+  say so rather than wiring it up.
+
+Asked what a face is like or what pairs with what, answer from fonts.json's
+`note` and `caution`. Don't launch the picker for a question.
+
+## Voice for pairing text
+
+- One or two sentences. Never more.
+- Say what happens on the page, not what the font is.
+- Name the fonts.
+- Plain words. No axis names or type jargon unless you say what it does.
+- Be blunt. No "might," "consider," or "you may want to."
+- If the pair is fine, say so in a few words and stop.
+- Examples: "Too similar. Both are geometric sans, so the page will read as one
+  voice." / "A paragraph turns into a picket fence."
+
+## Loading details
+
 1. **Variable axes get a range, never a list.** `wght@100..900` is one file;
    `wght@400;700` is two static instances and usually more bytes. `wdth` works
    the same way, and a two-axis URL names both in alphabetical order —
-   `wdth,wght@62..125,100..900`. Check `"variable"` in the selection — 17 of the
-   19 are.
+   `wdth,wght@62..125,100..900`. Check `"variable"` in the selection.
 
 2. **Omit `weight` in `next/font` for variable fonts.** Passing explicit weights
-   forces static instances instead of the variable file. Only Gloock (400) and
-   DM Mono (400, 500) take a weight list, from the selection's `weights`. That's
+   forces static instances instead of the variable file. Only static faces
+   (`"variable": false`) take a weight list, from the selection's `weights`. That's
    the loader's `weight` option — the selection's `weight` is unrelated, and is
    always a CSS declaration, never an argument here.
 
@@ -221,30 +272,9 @@ fonts and the page ends up running two type systems at once.
 4. **Set `-webkit-text-size-adjust: 100%`.** One line, and without it iOS resizes
    text on rotation. The bug is invisible until someone turns their phone.
 
-5. **Serif body copy takes 1.7 line-height, sans takes 1.5.** Already resolved
-   in `lineHeight.text`.
-
-6. **Read the project's real sizes and weights before writing.** If a role's
-   font has a `floor` and the project sets it smaller, or the font is static and
-   the project asks for a weight it doesn't ship, say so in one line first. Write
-   `font-synthesis: none` for static faces so the browser doesn't fake the bold.
-
-## Answering without the picker
-
-`fonts.json` carries `note`, `caution`, `class`, `floor` and `avoid_with` for
-every font. Read it and answer directly when someone asks what a face is like or
-what pairs with what. Two fonts sharing a `class` shouldn't be paired;
-`avoid_with` holds the explicit exceptions; `floor` is the size below which a
-face stops working.
-
 ## Don'ts
 
-- Don't add fonts that aren't in `fonts.json`. The list is the opinion — if
-  someone asks for one that isn't on it, say so rather than wiring it up.
-- Don't launch the picker to answer a question. Starting a dev server to say
-  what Lora looks like is absurd; read `fonts.json`.
 - Don't write files before the user has applied a selection. The preview is
   theirs to change until they commit to it.
-- Don't leave `.fonts-selection.json` behind once the session ends.
 - Don't pick for them. If they ask you to choose, offer two or three from
   `fonts.json` with reasons and let them decide.
